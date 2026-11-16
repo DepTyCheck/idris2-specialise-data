@@ -47,6 +47,8 @@ specClaims t uniResults specTy specMeta = do
   logPoint DetailedDebug "specialiseData.specDecls.mToPImpl.sig" [t] $ show mToPImplClaim
   let mToPClaim = mkMToPClaim t
   logPoint DetailedDebug "specialiseData.specDecls.mToP.sig" [t] $ show mToPClaim
+  let castInjClaims = mkCastInjClaims t uniResults specTy specMeta
+  logPoint DetailedDebug "specialiseData.specDecls.castInj.sig" [t] $ show castInjClaims
   let decEqClaims : List Decl = [ mkDecEqImplClaim t, mkDecEqClaim t ]
   logPoint DetailedDebug "specialiseData.specDecls.decEq.sig" [t] $ show decEqClaims
   let showClaims = mkShowClaims t
@@ -64,6 +66,7 @@ specClaims t uniResults specTy specMeta = do
   let anyUndecided = any isUndecided uniResults
   let sClaims = join [
       [ mToPImplClaim, mToPClaim]
+      , castInjClaims
       , decEqClaims
       , showClaims
       , eqClaims

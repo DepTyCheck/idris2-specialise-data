@@ -40,6 +40,31 @@ parameters (t : SpecTask)
         ]
 
   export
+  mkCastInjClaims :
+    UniResults ->
+    (mt : TypeInfo) ->
+    (0 mtp : AllTyArgsNamed mt) =>
+    TypeMeta ->
+    List Decl
+  mkCastInjClaims ur ti meta = do
+    let xVar = "castInj^x"
+    let yVar = "castInj^y"
+    let mToPVar = var $ inGenNS t "mToP"
+    let mToPImplVar = applyMTArgs t $ var $ inGenNS t "mToPImpl"
+    let arg1 = MkArg MW ImplicitArg (Just xVar) $
+                ti.apply var empty
+    let arg2 = MkArg MW ImplicitArg (Just yVar) $
+                ti.apply var empty
+    let eqs =
+      `((~(mToPImplVar .$ var xVar)
+          ~=~
+          ~(mToPImplVar .$ var yVar)) ->
+          ~(var xVar) ~=~ ~(var yVar))
+    [ claim M0 Public [] "castInjImpl" $ forallMTArgs t $ pi arg1 $ pi arg2 $ eqs
+    , claim M0 Public [Hint False] "castInj" $ forallMTArgs t $ `(Injective ~(mToPImplVar))
+    ]
+
+  export
   mkDecEqClaim : Decl
   mkDecEqClaim = interfaceHint Public "decEq'" $ forallMTArgs t `(DecEq ~(t.fullInvocation) => DecEq ~(t.specInvocation))
 

@@ -163,26 +163,9 @@ parameters (t : SpecTask)
     TypeMeta ->
     List Decl
   mkCastInjDecls ur ti meta = do
-    let xVar = "castInj^x"
-    let yVar = "castInj^y"
-    let mToPVar = var $ inGenNS t "mToP"
-    let mToPImplVar = applyMTArgs t $ var $ inGenNS t "mToPImpl"
-    let arg1 = MkArg MW ImplicitArg (Just xVar) $
-                ti.apply var empty
-    let arg2 = MkArg MW ImplicitArg (Just yVar) $
-                ti.apply var empty
-    let eqs =
-      `((~(mToPImplVar .$ var xVar)
-          ~=~
-          ~(mToPImplVar .$ var yVar)) ->
-          ~(var xVar) ~=~ ~(var yVar))
     let castInjImplClauses = map2UConsN t mkCastInjClause ur ti meta
-    [ claim M0 Public [] "castInjImpl" $ forallMTArgs t $ pi arg1 $ pi arg2 $ eqs
-    , def "castInjImpl" castInjImplClauses
-    , claim M0 Public [Hint False] "castInj" $ forallMTArgs t $
-        `(Injective ~(mToPImplVar))
-    , def "castInj" $ singleton $
-        `(castInj) .= `(MkInjective castInjImpl)
+    [ def "castInjImpl" castInjImplClauses
+    , def "castInj" $ singleton $ `(castInj) .= `(MkInjective castInjImpl)
     ]
 
 
