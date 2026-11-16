@@ -74,7 +74,6 @@ hideExplicitArg : Arg -> Arg
 --                           v Using $= here doesn't compile
 hideExplicitArg a = { piInfo := if a.piInfo == ExplicitArg then ImplicitArg else a.piInfo } a
 
-||| Make a type argument zero-count
 export
-makeTypeArgM0 : Arg -> Arg
-makeTypeArgM0 a = { count := if a.type == `(Type) then M0 else a.count } a
+makeArgM0 : Arg -> Arg
+makeArgM0 = { count := M0 }

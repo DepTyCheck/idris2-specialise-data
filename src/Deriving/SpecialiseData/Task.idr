@@ -181,10 +181,10 @@ getTask resultName resultKind resultContent = do
 ||| Generate IPi with implicit type arguments and given return
 export
 forallMTArgs : SpecTask -> TTImp -> TTImp
-forallMTArgs t = flip (foldr pi) $ makeTypeArgM0 . hideExplicitArg <$> t.ttArgs
+forallMTArgs t = flip (foldr pi) $ makeArgM0 . hideExplicitArg <$> t.ttArgs
 
 export
 applyMTArgs : SpecTask -> TTImp -> TTImp
 applyMTArgs t =
   flip (foldl (\x,arg => x .! (fromMaybe "" arg.name, var $ fromMaybe "" arg.name))) $
-    makeTypeArgM0 . hideExplicitArg <$> t.ttArgs
+    makeArgM0 . hideExplicitArg <$> t.ttArgs
