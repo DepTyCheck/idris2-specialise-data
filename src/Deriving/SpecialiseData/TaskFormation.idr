@@ -153,13 +153,13 @@ exprToSpecTask dec expr = do
               "Head of expression is not a variable: \{show appHead}"
               Nothing
   let (Just tyInfo) = lookupType tyName
-    | _ => logValue DetailedDebug "specialiseData.taskFormation" []
+    | _ => logValue DetailedDebug "specialiseData.taskFormation" [tyName]
               "\{tyName} is not a global type"
               Nothing
   let allApps = mkAllApps appTerms
   let genArgs = allAppsToGenArgs tyInfo.args allApps
   let False = all isPassthrough $ fst . dec <$> genArgs
-    | True => logValue DetailedDebug "specialiseData.taskFormation" []
+    | True => logValue DetailedDebug "specialiseData.taskFormation" [tyName]
                 "No non-passthrough arguments!"
                 Nothing
   Just <$> argsToSpecTask dec tyName genArgs
