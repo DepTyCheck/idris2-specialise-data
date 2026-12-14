@@ -37,8 +37,8 @@ record GenArg where
 
 export
 LogPosition GenArg where
-  logPosition (MkGenArg a Nothing) = "\{fromMaybe "<unnamed arg>" a.name}"
-  logPosition (MkGenArg a $ Just t) = "(\{fromMaybe "<unnamed arg>" a.name} := \{show t})"
+  logPosition (MkGenArg a Nothing) = "\{fromMaybe "<unnamed arg>" a.name} : \{show a.type}"
+  logPosition (MkGenArg a $ Just t) = "(\{fromMaybe "<unnamed arg>" a.name} : \{show a.type} := \{show t})"
 
 unGA : List GenArg -> (List Arg, List (Maybe TTImp))
 unGA [] = ([], [])
