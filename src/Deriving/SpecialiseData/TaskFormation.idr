@@ -2,12 +2,15 @@
 module Deriving.SpecialiseData.TaskFormation
 
 import public Language.Reflection
-import public Language.Reflection.Syntax
 import public Language.Reflection.Compat.TypeInfo
+import public Language.Reflection.Expr.VarSubst
 import public Language.Reflection.Logging -- workaround for idris-lang/Idris2#2439
+import public Language.Reflection.Syntax
 
 import public Data.Hashable
 import public Data.Hashable.Base
+
+%default total
 
 allQImpl : Monad m => NamesInfoInTypes => TTImp -> TTImp -> m TTImp
 allQImpl (IPi {}) r = pure r
@@ -63,53 +66,41 @@ isPassthrough Passthrough = True
 isPassthrough _ = False
 
 export
-specDecideArg : NamesInfoInTypes => GenArg -> (ArgDecision, String)
-specDecideArg ga with (ga.given)
-  specDecideArg ga | Nothing = (Passthrough, "No given value")
-  specDecideArg ga | Just x = do
+specDecideArg : NamesInfoInTypes => SortedMap Name TTImp -> GenArg -> (ArgDecision, String)
+specDecideArg specd ga with (ga.given)
+  specDecideArg specd ga | Nothing = (Passthrough, "No given value")
+  specDecideArg specd ga | Just x = do
+    let IType _ = snd $ unPi $ substituteVariables specd ga.arg.type
+      | _ => (Passthrough, "Given a non-type expr")
     let (appLhs, appTerms) = unAppAny x
     let IVar _ tyName = appLhs
       | IPrimVal _ (PrT _) => (SpecLit x, "Given a primitive type invocation")
-      | IPi _ _ _ _ _ _  => (SpecLit x, "Given a function (pi) type")
+      | IPi {}  => (SpecLit x, "Given a function (pi) type")
       | IType _ => (SpecLit x, "Given a type of types")
-      | _ => (Passthrough, "Given value head is not a variable")
+      | ILam {} => (SpecLit x, "Given a type-lambda")
+      | _ => (SpecLit x, "Given some other expression")
     case lookupType tyName of
       Just tyInfo => case appTerms of
         [] => (SpecLit x, "Given a type invocation w/o arguments")
         _ => do
           let givens = map (uncurry MkGenArg) $ zip tyInfo.args $ popArgVals tyInfo.args (mkAllApps appTerms)
           (SpecRec tyName givens, "Given a type invocation")
-      Nothing =>
-        ( Passthrough
-        , if (snd (unPi ga.arg.type) == `(Type))
-            then "Given a non-global type expr"
-            else "Given a non-type expr")
-
-processArg :
-  MonadLog m =>
-  NamesInfoInTypes =>
-  (GenArg -> (ArgDecision, String)) ->
-  Name ->
-  Nat ->
-  GenArg ->
-  m (TTImp, List GenArg)
+      Nothing => (Passthrough, "Given a non-global type expr")
 
 processArgs :
   MonadLog m =>
   NamesInfoInTypes =>
-  (GenArg -> (ArgDecision, String)) ->
+  (SortedMap Name TTImp -> GenArg -> (ArgDecision, String)) ->
+  Bool ->
+  SortedMap Name TTImp ->
   Name ->
   Nat ->
   List GenArg ->
-  m (List AnyApp, List GenArg)
-processArgs dec tyName k [] = pure ([], [])
-processArgs dec tyName k (x :: xs) = do
-  (aT, l) <- assert_total $ processArg dec tyName k x
-  (recAA, l') <- processArgs dec tyName (k + length l) xs
-  pure (appArg x.arg aT :: recAA, l ++ l')
-
-processArg dec tyName argIdx ga =
-  case dec ga of
+  m (List AnyApp, List GenArg, Bool)
+processArgs dec allP specd tyName argIdx [] = pure ([], [], allP)
+processArgs dec allP specd tyName argIdx (ga :: xs) = do
+  let adec = dec specd ga
+  (aT, l) : (TTImp, List GenArg) <- case adec of
     (Passthrough, s) =>
       logValue DetailedDebug "specialiseData.taskFormation" [tyName, ga]
         "\{s}, passing through" $ singleArg argIdx ga
@@ -119,17 +110,23 @@ processArg dec tyName argIdx ga =
     (SpecRec n givens, s) => do
       logPoint DetailedDebug "specialiseData.taskFormation" [tyName, ga]
         "\{s}, traversing arguments: \{show $ map (fromMaybe "" . name . arg) givens}"
-      map (mapFst $ reAppAny (IVar EmptyFC n)) $ processArgs dec n argIdx $ takeWhile (.isGiven) givens
+      (apps, ll, _) <- assert_total $ processArgs dec allP specd n argIdx $ takeWhile (.isGiven) givens
+      pure (reAppAny (IVar EmptyFC n) apps, ll)
+  (recAA, l', allPOut) <- processArgs dec (allP && isPassthrough (fst adec)) (insert (fromMaybe "" ga.arg.name) aT specd) tyName (argIdx + length l) xs
+  pure (appArg ga.arg aT :: recAA, l ++ l', allPOut)
 
 export
 argsToSpecTask :
   MonadLog m =>
   NamesInfoInTypes =>
-  (GenArg -> (ArgDecision, String)) ->
+  (SortedMap Name TTImp -> GenArg -> (ArgDecision, String)) ->
   Name ->
   List GenArg ->
-  m (TTImp, List Arg, List $ Maybe TTImp)
-argsToSpecTask dec tyName ga = bimap (reAppAny $ IVar EmptyFC tyName) unGA <$> processArgs dec tyName 0 ga
+  m $ Maybe (TTImp, List Arg, List $ Maybe TTImp)
+argsToSpecTask dec tyName ga = do
+  (apps, l, False) <- processArgs dec True empty tyName 0 ga
+    | _ => pure Nothing
+  pure $ Just (reAppAny (IVar EmptyFC tyName) apps, unGA l)
 
 allAppsToGenArgs : List Arg -> AllApps -> List GenArg
 allAppsToGenArgs [] aa = []
@@ -143,7 +140,7 @@ export
 exprToSpecTask :
   MonadLog m =>
   NamesInfoInTypes =>
-  (GenArg -> (ArgDecision, String)) ->
+  (SortedMap Name TTImp -> GenArg -> (ArgDecision, String)) ->
   TTImp ->
   m $ Maybe (TTImp, List Arg, List $ Maybe TTImp)
 exprToSpecTask dec expr = do
@@ -158,11 +155,11 @@ exprToSpecTask dec expr = do
               Nothing
   let allApps = mkAllApps appTerms
   let genArgs = allAppsToGenArgs tyInfo.args allApps
-  let False = all isPassthrough $ fst . dec <$> genArgs
-    | True => logValue DetailedDebug "specialiseData.taskFormation" [tyName]
+  Just (apps, l, l') <- argsToSpecTask dec tyName genArgs
+    | _ => logValue DetailedDebug "specialiseData.taskFormation" [tyName]
                 "No non-passthrough arguments!"
                 Nothing
-  Just <$> argsToSpecTask dec tyName genArgs
+  pure $ Just (apps, l, l')
 
 export
 specTaskToName : Monad m => TTImp -> m Name
