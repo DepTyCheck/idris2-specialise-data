@@ -1,12 +1,12 @@
 1/1: Building Test (Test.idr)
-LOG specialiseData.taskFormation:20: Builtin.Equal (a := Prelude.Types.Nat) Given a type invocation w/o arguments, specialising
-LOG specialiseData.taskFormation:20: Builtin.Equal (b := Prelude.Types.Nat -> Prelude.Types.Nat -> Prelude.Types.Nat) Given a function (pi) type, specialising
-LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:309} := fromInteger 1) Given a non-type expr, passing through
-LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:312} := Prelude.minus) Given a non-type expr, passing through
-LOG specialiseData.taskFormation:20: Builtin.Equal (a := Prelude.Types.Nat) Given a type invocation w/o arguments, specialising
-LOG specialiseData.taskFormation:20: Builtin.Equal (b := Type) Given a type of types, specialising
-LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:309} := fromInteger 1) Given a non-type expr, passing through
-LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:312} := Prelude.Types.Nat) Given a type invocation w/o arguments, specialising
+LOG specialiseData.taskFormation:20: Builtin.Equal (a : Type := Prelude.Types.Nat) Given a type invocation w/o arguments, specialising
+LOG specialiseData.taskFormation:20: Builtin.Equal (b : Type := Prelude.Types.Nat -> Prelude.Types.Nat -> Prelude.Types.Nat) Given a function (pi) type, specialising
+LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:309} : a := fromInteger 1) Given a non-type expr, passing through
+LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:312} : b := Prelude.minus) Given a non-type expr, passing through
+LOG specialiseData.taskFormation:20: Builtin.Equal (a : Type := Prelude.Types.Nat) Given a type invocation w/o arguments, specialising
+LOG specialiseData.taskFormation:20: Builtin.Equal (b : Type := Type) Given a type of types, specialising
+LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:309} : a := fromInteger 1) Given a non-type expr, passing through
+LOG specialiseData.taskFormation:20: Builtin.Equal ({arg:312} : b := Prelude.Types.Nat) Given a type invocation w/o arguments, specialising
 Just
   (    var "Builtin.Equal"
     .! ("a", var "Prelude.Types.Nat")
